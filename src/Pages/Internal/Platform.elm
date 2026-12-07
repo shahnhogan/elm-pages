@@ -1372,7 +1372,7 @@ startFetcher fetcherKey transitionId options model =
             , tracker = Nothing
             , body = Http.stringBody "application/x-www-form-urlencoded" encodedBody
             , headers = options.headers |> List.map (\( name, value ) -> Http.header name value)
-            , url = options.url |> Maybe.withDefault (UrlPath.join [ model.url.path, "content.dat" ] |> UrlPath.toAbsolute)
+            , url = options.url |> Maybe.withDefault ((UrlPath.join [ model.url.path, "content.dat" ] |> UrlPath.toAbsolute) ++ queryString model.url)
             , method = "POST"
             , timeout = Nothing
             }
@@ -1451,7 +1451,7 @@ startFetcher2 config fromPageReload fetcherKey transitionId formData model =
             , headers = []
 
             -- TODO use formData.method to do either query params or POST body
-            , url = formData.action |> Url.fromString |> Maybe.map (\{ path } -> UrlPath.join [ path, "content.dat" ] |> UrlPath.toAbsolute) |> Maybe.withDefault "/"
+            , url = formData.action |> Url.fromString |> Maybe.map (\actionUrl -> (UrlPath.join [ actionUrl.path, "content.dat" ] |> UrlPath.toAbsolute) ++ queryString actionUrl) |> Maybe.withDefault "/"
             , method = formData.method |> methodToString
             , timeout = Nothing
             }
@@ -1476,6 +1476,16 @@ cancelStaleFetchers model =
                         Nothing
             )
         |> Cmd.batch
+
+
+{-| The URL's query with its leading `?`, or an empty string. A POST keeps the query of the
+URL it posts to, as a native form post does, so the server's `Request.queryParam` sees it.
+-}
+queryString : Url -> String
+queryString url =
+    url.query
+        |> Maybe.map (\encoded -> "?" ++ encoded)
+        |> Maybe.withDefault ""
 
 
 appendFormQueryParams : FormData -> String
@@ -1678,7 +1688,11 @@ fetchRouteData transitionKey toMsg config url details =
                         -- TODO extract this to something unit testable
                         -- TODO make states mutually exclusive for submissions and direct URL requests (shouldn't be possible to append two query param strings)
                         Form.Post ->
-                            ""
+                            details
+                                |> Maybe.map .action
+                                |> Maybe.andThen Url.fromString
+                                |> Maybe.withDefault url
+                                |> queryString
 
                         Form.Get ->
                             url.query

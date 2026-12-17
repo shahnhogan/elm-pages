@@ -58,6 +58,7 @@
         "Test.Tui",
         "Test.BackendTask",
         "Test.BackendTask.Time",
+        "Test.Server.Request",
         "Test.PagesProgram",
         "Test.PagesProgram.CookieJar",
         "Test.PagesProgram.Session",
